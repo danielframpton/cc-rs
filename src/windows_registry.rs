@@ -664,17 +664,24 @@ mod impl_ {
         let key = r"SOFTWARE\Microsoft\Microsoft SDKs\Windows\v10.0";
         let key = LOCAL_MACHINE.open(key.as_ref()).ok()?;
         let root = key.query_str("InstallationFolder").ok()?;
-        let readdir = Path::new(&root).join("lib").read_dir().ok()?;
-        let mut dirs = readdir
-            .filter_map(|dir| dir.ok())
-            .map(|dir| dir.path())
-            .collect::<Vec<_>>();
-        dirs.sort();
-        let dir = dirs
-            .into_iter()
-            .rev()
-            .filter(|dir| dir.join("um").join("x64").join("kernel32.lib").is_file())
-            .next()?;
+        let root_path = Path::new(&root).join("lib");
+        let dir = match env::var("WindowsSDKVersion") {
+            Ok(sdk_path) => root_path.join(sdk_path),
+            _ => {
+                let readdir = root_path.read_dir().ok()?;
+                let mut dirs = readdir
+                    .filter_map(|dir| dir.ok())
+                    .map(|dir| dir.path())
+                    .collect::<Vec<_>>();
+                dirs.sort();
+
+                dirs.into_iter()
+                    .rev()
+                    .filter(|dir| dir.join("um").join("x64").join("kernel32.lib").is_file())
+                    .next()?
+            }
+        };
+
         let version = dir.components().last().unwrap();
         let version = version.as_os_str().to_str().unwrap().to_string();
         Some((root.into(), version))
